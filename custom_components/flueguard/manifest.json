@@ -5,6 +5,9 @@
     "@HatchetMan111"
   ],
   "config_flow": true,
+  "dependencies": [
+    "http"
+  ],
   "documentation": "https://github.com/HatchetMan111/KaminOfenWaechter",
   "integration_type": "hub",
   "iot_class": "local_polling",
