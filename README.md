@@ -1390,6 +1390,7 @@ Getestet auf einem Proxmox-VE-Host in einem Debian-13-LXC (`ha-test`, `10.120.1.
 
 - **Marketplace:** Repository per GitHub-Link hinzugefügt (Kategorie `integration` automatisch erkannt), **v0.3.1** installiert, HA neu gestartet, Integration per Config-Flow mit `sensor.ofenrohr_test` eingerichtet → 8 Entitäten (6 Sensoren + 2 Binärsensoren, ohne Ventilatorsteuerung).
 - **Kompletter Abbrandzyklus live:** 40 °C → `idle`/`wait`; 120 °C → `ignition`/`air_open`; 300 °C → `main`/`hold` (Peak 300 °C, Abbranddauer und Änderungsrate laufen); 140 °C → `burnout`/`add_fuel`; 90 °C → `idle`/`let_burn_out`. Anschließend erneuter Hauptabbrand über mehrere Minuten mit korrekt mitlaufender Abbranddauer.
+- **Update auf v0.3.2:** Über Marketplace-Refresh/Install aktualisiert (`installed_version` v0.3.2, `pending-restart`), HA neu gestartet, bestehende `flueguard`-Entitäten wieder geladen; Config-Flow mit `sensor.strom_i_test` (Einheit `A`) liefert live `{'base': 'not_temperature'}` statt eines 500ers.
 - **Card:** Wird automatisch über `add_extra_js_url` geladen (ohne manuelle Lovelace-Ressource), `customElements` registriert, Verlaufs-Chart lädt die Historie genau einmal, keine Konsolenfehler.
 - **Tests:** `pytest` 43/43 grün, Frontend `npm test` 4/4 grün, `ruff` und `py_compile` ohne Befund.
 
