@@ -22,16 +22,22 @@ export function emptyEntities() {
 
 export function discoverEntities(hass, config = {}) {
   const found = emptyEntities();
+  const configured =
+    config.entities &&
+    typeof config.entities === "object" &&
+    !Array.isArray(config.entities)
+      ? config.entities
+      : {};
 
-  // Explizite Konfiguration gewinnt immer.
+  // Einzelne explizite Entities überschreiben nur ihre jeweilige Entität;
+  // die übrigen werden weiterhin automatisch erkannt.
+  const explicit = {};
   for (const key of Object.keys(KEYS)) {
-    const explicit = config.entities?.[key];
-    if (explicit && hass.states[explicit]) {
-      found[key] = explicit;
+    const entityId =
+      typeof configured[key] === "string" ? configured[key].trim() : "";
+    if (entityId && hass.states?.[entityId]) {
+      explicit[key] = entityId;
     }
-  }
-  if (Object.values(found).some(Boolean) && config.entities) {
-    return found;
   }
 
   const groups = {};
@@ -44,12 +50,16 @@ export function discoverEntities(hass, config = {}) {
     (groups[groupId] ||= {})[key] = entityId;
   }
 
+  const anchor =
+    config.entity ||
+    explicit.temperature ||
+    explicit.phase ||
+    explicit.burn_active ||
+    Object.values(explicit)[0];
+
   let best = null;
   for (const group of Object.values(groups)) {
-    if (
-      config.entity &&
-      Object.values(group).includes(config.entity)
-    ) {
+    if (anchor && Object.values(group).includes(anchor)) {
       best = group;
       break;
     }
@@ -58,7 +68,7 @@ export function discoverEntities(hass, config = {}) {
     }
   }
 
-  return { ...found, ...(best || {}) };
+  return { ...found, ...(best || {}), ...explicit };
 }
 
 // Welche flueguard-Instanzen existieren (für den Editor)?

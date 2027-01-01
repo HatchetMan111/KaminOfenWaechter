@@ -26,12 +26,13 @@ const REC_ICON = {
   let_burn_out: "mdi:timelapse",
 };
 
-function useTick(intervalMs = 1000) {
+function useTick(intervalMs = 1000, active = true) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
+    if (!active) return undefined;
     const id = setInterval(() => setTick((t) => t + 1), intervalMs);
     return () => clearInterval(id);
-  }, [intervalMs]);
+  }, [intervalMs, active]);
   return tick;
 }
 
@@ -168,6 +169,9 @@ function Gauge({ value, peak, max, thresholds, lang, needleFast }) {
 function Sparkline({ hass, entity, hours, thresholds, max, lang }) {
   const [series, setSeries] = useState(null);
   const mounted = useRef(true);
+  const hassRef = useRef(hass);
+  hassRef.current = hass;
+  const hasHass = Boolean(hass);
 
   useEffect(() => {
     mounted.current = true;
@@ -177,19 +181,31 @@ function Sparkline({ hass, entity, hours, thresholds, max, lang }) {
   }, []);
 
   useEffect(() => {
-    if (!hass || !entity) return;
+    if (!hasHass || !entity) {
+      setSeries(null);
+      return undefined;
+    }
     let cancelled = false;
+    setSeries(null);
 
     const load = () => {
+      const currentHass = hassRef.current;
+      if (!currentHass) return;
       const start = new Date(Date.now() - hours * 3600e3).toISOString();
-      hass
-        .callApi("GET", `history/period/${start}?filter_entity_id=${entity}&minimal_response&significant_changes_only`)
+      currentHass
+        .callApi(
+          "GET",
+          `history/period/${start}?filter_entity_id=${entity}&minimal_response&no_attributes`
+        )
         .then((data) => {
           if (cancelled || !mounted.current) return;
           const list = Array.isArray(data?.[0]) ? data[0] : [];
           const points = list
-            .map((p) => ({ x: new Date(p.last_changed).getTime(), v: parseFloat(p.state) }))
-            .filter((p) => Number.isFinite(p.v));
+            .map((p) => ({
+              x: new Date(p.last_changed || p.last_updated).getTime(),
+              v: parseFloat(p.state),
+            }))
+            .filter((p) => Number.isFinite(p.x) && Number.isFinite(p.v));
           setSeries(points.length >= 2 ? points : []);
         })
         .catch(() => {
@@ -203,7 +219,7 @@ function Sparkline({ hass, entity, hours, thresholds, max, lang }) {
       cancelled = true;
       clearInterval(id);
     };
-  }, [hass, entity, hours]);
+  }, [hasHass, entity, hours]);
 
   const t = textsFor(lang);
   if (!entity) return null;
@@ -300,7 +316,11 @@ function FanBlock({ hass, fanEntity, lang, tick }) {
     setBusy(true);
     Promise.resolve(
       hass.callService("fan", service, { entity_id: fanEntity, ...data })
-    ).finally(() => setBusy(false));
+    )
+      .catch((err) => {
+        console.warn("KaminOfenWaechter: fan service call failed", err);
+      })
+      .finally(() => setBusy(false));
   };
 
   const autoTarget = typeof attrs.auto_percentage === "number" ? attrs.auto_percentage : null;
@@ -375,18 +395,26 @@ function FanBlock({ hass, fanEntity, lang, tick }) {
 // Haupt-Card
 // ------------------------------------------------------------------
 export default function Card({ hass, config }) {
-  const tick = useTick(1000);
   // React 18 setzt className nicht auf Custom-Elements – der Alarm-Rahmen
   // wird deshalb imperativ über classList gesetzt.
   const cardRef = useRef(null);
   const lang = hass.language || "de";
   const t = textsFor(lang);
+  const [retryTick, setRetryTick] = useState(0);
 
   const entities = useMemo(
     () => discoverEntities(hass, config),
     // hass selbst ändert sich laufend; die Registry-Zuordnung nur bei relevanten Feldern neu bauen.
-    [hass && hass.entities, config]
+    [hass && hass.entities, config, retryTick]
   );
+
+  // Falls die Entity-Registry beim ersten Rendern noch nicht geladen ist,
+  // nach kurzer Zeit erneut versuchen (max. 3 Versuche).
+  useEffect(() => {
+    if (entities.temperature || retryTick >= 3) return undefined;
+    const id = setTimeout(() => setRetryTick((value) => value + 1), 4000);
+    return () => clearTimeout(id);
+  }, [entities.temperature, retryTick]);
 
   const tempState = entities.temperature ? hass.states[entities.temperature] : null;
   const thresholds = { ...DEFAULT_THRESHOLDS, ...(config.thresholds || {}) };
@@ -405,6 +433,7 @@ export default function Card({ hass, config }) {
   const temp = num(entities.temperature);
   const rate = num(entities.rate_of_change);
   const peak = num(entities.peak_temperature) ?? 0;
+  const burnState = entities.burn_duration ? hass.states[entities.burn_duration] : null;
   const burnSeconds = num(entities.burn_duration) ?? 0;
   const phase = entities.phase ? hass.states[entities.phase]?.state : "idle";
   const recommendation = entities.recommendation
@@ -419,12 +448,26 @@ export default function Card({ hass, config }) {
 
   const unavailable = !tempState || ["unknown", "unavailable"].includes(tempState.state);
 
+  // Sekundentakt nur, solange die laufende Abbranddauer oder ein
+  // Ventilator-Countdown sichtbar mitläuft.
+  const fanState = entities.stove_fan ? hass.states[entities.stove_fan] : null;
+  const fanOverrideActive = Boolean(
+    fanState &&
+      fanState.attributes?.auto === false &&
+      fanState.attributes?.override_until
+  );
+  const tick = useTick(1000, burnActive || fanOverrideActive);
+
   useEffect(() => {
     cardRef.current?.classList.toggle("alert", Boolean(overtemp));
   }, [overtemp]);
 
   // Abbranddauer weiterlaufen lassen zwischen den Coordinator-Updates.
-  const lastChanged = tempState ? new Date(tempState.last_changed).getTime() : null;
+  // Wichtig: last_changed des burn_duration-Sensors verwenden – die
+  // Temperatur kann lange konstant bleiben und würde die Zeit doppelt zählen.
+  const lastChanged = burnState
+    ? new Date(burnState.last_changed || burnState.last_updated).getTime()
+    : null;
   const liveBurnSeconds =
     burnSeconds > 0 && lastChanged && Number.isFinite(lastChanged)
       ? burnSeconds + Math.max(0, (Date.now() - lastChanged) / 1000)

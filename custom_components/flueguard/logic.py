@@ -16,7 +16,7 @@ from datetime import datetime
 from enum import Enum
 
 
-class Phase(str, Enum):
+class Phase(str, Enum):  # noqa: UP042
     """Current combustion phase."""
 
     IDLE = "idle"
@@ -25,7 +25,7 @@ class Phase(str, Enum):
     BURNOUT = "burnout"
 
 
-class Recommendation(str, Enum):
+class Recommendation(str, Enum):  # noqa: UP042
     """What the user should do right now."""
 
     WAIT = "wait"
@@ -123,28 +123,29 @@ class Engine:
                 self.peak = temperature
         else:
             self.peak = max(self.peak, temperature)
-            elapsed_minutes = self._elapsed_minutes(now)
 
-            if self.phase is Phase.IGNITION:
-                if temperature < limits.cold:
-                    self._reset()
-                    burn_ended = True
-                elif (
-                    temperature >= limits.main
-                    or elapsed_minutes >= limits.ignition_max_minutes
-                ):
-                    self.phase = Phase.MAIN
-
-            if self.phase is Phase.MAIN:
-                if (
-                    rate <= limits.burnout_rate
-                    and temperature <= self.peak - limits.peak_drop
-                ):
-                    self.phase = Phase.BURNOUT
-
-            if self.phase is Phase.BURNOUT and temperature < limits.cold:
+            # Jede aktive Phase endet, sobald der Ofen wieder kalt ist –
+            # auch ein langsam auskühlender Hauptabbrand (ohne steilen
+            # Abfall, der die Burnout-Rate erreichen würde).
+            if temperature < limits.cold:
                 self._reset()
                 burn_ended = True
+            else:
+                elapsed_minutes = self._elapsed_minutes(now)
+
+                if self.phase is Phase.IGNITION:
+                    if (
+                        temperature >= limits.main
+                        or elapsed_minutes >= limits.ignition_max_minutes
+                    ):
+                        self.phase = Phase.MAIN
+
+                if self.phase is Phase.MAIN:
+                    if (
+                        rate <= limits.burnout_rate
+                        and temperature <= self.peak - limits.peak_drop
+                    ):
+                        self.phase = Phase.BURNOUT
 
         self.recommendation = self._recommend(temperature, burn_ended)
 
@@ -194,7 +195,7 @@ class Engine:
         self.peak = 0.0
 
 
-class FanReason(str, Enum):
+class FanReason(str, Enum):  # noqa: UP042
     """Why the fan is running at the current speed."""
 
     OFF = "off"

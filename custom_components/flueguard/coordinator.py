@@ -265,7 +265,7 @@ class FlueGuardCoordinator(DataUpdateCoordinator[FlueGuardData]):
     async def async_load_stored(self) -> None:
         """Restore the burn state after a Home Assistant restart."""
         stored = await self._store.async_load()
-        if not stored:
+        if not isinstance(stored, dict) or not stored:
             return
 
         try:
@@ -282,11 +282,16 @@ class FlueGuardCoordinator(DataUpdateCoordinator[FlueGuardData]):
         if phase is not Phase.IDLE and burn_started is None:
             phase = Phase.IDLE
 
+        try:
+            peak = max(0.0, float(stored.get("peak", 0.0)))
+        except (TypeError, ValueError):
+            peak = 0.0
+
         self._engine = Engine(
             self._limits,
             phase=phase,
             burn_started=burn_started,
-            peak=float(stored.get("peak", 0.0)),
+            peak=peak,
         )
 
     def _data_to_save(self) -> dict[str, Any]:
@@ -446,7 +451,9 @@ class FlueGuardCoordinator(DataUpdateCoordinator[FlueGuardData]):
             return
         self._last_notify[key] = now
 
-        language = (self.hass.config.language or "en").split("_")[0].lower()
+        language = (
+            (self.hass.config.language or "en").split("_")[0].split("-")[0].lower()
+        )
         texts = MESSAGES.get(language, MESSAGES["en"])[key]
         title = texts["title"]
         message = texts["message"].format(

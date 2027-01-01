@@ -91,6 +91,23 @@ def test_burnout_then_reload_hint_then_idle() -> None:
     assert end.peak == 0.0
 
 
+def test_slow_cooling_main_burn_ends_below_cold() -> None:
+    """Auch ein langsam auskühlender Hauptabbrand endet unterhalb von cold."""
+    engine = Engine()
+    results = feed(
+        engine,
+        [(0, 20.0), (2, 120.0), (6, 270.0), (10, 300.0), (30, 280.0), (130, 180.0), (220, 90.0)],
+    )
+    # 280 °C mit -1 °C/min: zu langsam für die Burnout-Rate, bleibt Hauptabbrand.
+    assert results[4].phase is Phase.MAIN
+    end = results[-1]
+    assert end.phase is Phase.IDLE
+    assert end.recommendation is Recommendation.LET_BURN_OUT
+    assert end.phase_changed is True
+    assert end.burn_seconds == 0.0
+    assert end.peak == 0.0
+
+
 def test_failed_ignition_returns_to_idle() -> None:
     engine = Engine()
     result = feed(engine, [(0, 20.0), (2, 120.0), (5, 80.0)])[-1]

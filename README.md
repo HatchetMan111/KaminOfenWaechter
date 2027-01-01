@@ -16,8 +16,8 @@ Rauchgas 380 °C · Hauptabbrand
 → „Luft drosseln“ · Push aufs Handy
 ```
 
-> **Status:** v0.3.0 · getestet mit Home Assistant 2025.1 · 41 automatisierte
-> Tests (Logik + Integration) · eigene React/Vite-Dashboard-Card · MIT-Lizenz
+> **Status:** v0.3.1 · getestet mit Home Assistant 2025.1 und 2026.12 · 42 Python-Tests
+> + 4 Frontend-Tests · eigene React/Vite-Dashboard-Card · MIT-Lizenz
 
 ---
 
@@ -907,27 +907,49 @@ Weitere Punkte:
 
 ---
 
-## Installation über HACS
+## Installation
 
 ### Voraussetzungen
 
 - Home Assistant **2025.1** oder neuer
-- HACS installiert
 - Ein Temperatursensor, der die Rauchgastemperatur liefert (siehe oben)
+- Für HA 2026.11+ der integrierte **Marketplace**, für HA 2025.1–2026.10 **HACS 2.x**
 
-### Variante A: HACS (empfohlen)
+| Home Assistant | Installationsweg |
+|----------------|------------------|
+| **2026.11 oder neuer** | Integrierter **Marketplace** (HACS wird nicht mehr benötigt; ab 2026.12 wird ein altes HACS beim Start migriert/entfernt) |
+| **2025.1 – 2026.10** | **HACS 2.x** |
 
-1. **HACS → Integrationen → ⋮ → Benutzerdefinierte Repositories**
-2. URL dieses Repositories eintragen, Kategorie **Integration**
-3. **KaminOfenWaechter** suchen → **Herunterladen**
-4. Home Assistant neu starten
-5. **Einstellungen → Geräte & Dienste → Integration hinzufügen → KaminOfenWaechter**
+### Weg A – Marketplace (Home Assistant 2026.11+)
 
-### Variante B: manuell
+1. In Home Assistant links in der Seitenleiste **Entdecken** (Marketplace) öffnen
+2. Oben rechts auf **Über Link hinzufügen** klicken
+3. Den Hinweisdialog bestätigen: **„Ich bin mir der Risiken bewusst und stimme zu“** anhaken → **Fortfahren**
+4. Im Dialog **Über einen GitHub-Link hinzufügen**:
+   - Falls noch keine GitHub-Verbindung besteht, **GitHub verbinden** wählen und den angezeigten Code unter `https://github.com/login/device` eingeben
+   - Als GitHub-Link `https://github.com/HatchetMan111/KaminOfenWaechter` eintragen
+   - **Hinzufügen** klicken – die Kategorie wird automatisch als **Integration** erkannt
+5. Unter **Entdecken** nach **KaminOfenWaechter** suchen und **installieren**
+6. Home Assistant **neu starten**
+7. **Einstellungen → Geräte & Dienste → Integration hinzufügen → KaminOfenWaechter**
+
+### Weg B – HACS (Home Assistant 2025.1 – 2026.10)
+
+1. **HACS 2.x** in Home Assistant einrichten (HACS verbindet sich beim Setup per GitHub-Device-Code mit deinem GitHub-Konto)
+2. **HACS → Integrationen → ⋮ → Eigene Repositories**
+3. URL `https://github.com/HatchetMan111/KaminOfenWaechter` eintragen, Kategorie **Integration**
+4. **KaminOfenWaechter** suchen → **Herunterladen**
+5. Home Assistant **neu starten**
+6. **Einstellungen → Geräte & Dienste → Integration hinzufügen → KaminOfenWaechter**
+
+> **Hinweis:** HACS installiert immer das neueste GitHub-**Release** (nicht den `main`-Branch).
+> Das aktuelle Release ist **v0.3.1**. Falls HACS noch eine alte Version anzeigt: Repository in HACS aktualisieren/refreshen und erneut herunterladen.
+
+### Variante C: manuell
 
 ```bash
 cd /config
-git clone <repo-url> /tmp/flueguard
+git clone https://github.com/HatchetMan111/KaminOfenWaechter /tmp/flueguard
 cp -r /tmp/flueguard/custom_components/flueguard /config/custom_components/
 ```
 
@@ -935,7 +957,7 @@ Danach Neustart und Integration hinzufügen.
 
 ### Updates
 
-HACS zeigt Updates automatisch an. Nach dem Update Home Assistant neu starten.
+Marketplace/HACS zeigen Updates automatisch an. Nach dem Update Home Assistant neu starten.
 
 ---
 
@@ -1054,15 +1076,19 @@ normalerweise nichts.
 
 ### Card aktivieren
 
-1. Nach der Integration-Installation eine **Lovelace-Ressource** anlegen:
-   Einstellungen → Dashboards → **Ressourcen** → Hinzufügen.
-   URL: `/kaminofenwaechter_card/kaminofenwaechter-card.js` · Typ: *JavaScript-Modul*.
-   (Die Datei wird von der Integration selbst unter dieser URL bereitgestellt –
-   kein Kopieren nach `config/www` nötig.)
-2. Dashboard → **Karte hinzufügen** → **Benutzerdefiniert: KaminOfenWaechter**.
-3. Fertig. Für mehrere Öfen einfach die Card mehrfach hinzufügen – jede Instanz
+Die Integration registriert die Card-Ressource beim Start **automatisch** – eine
+manuelle Lovelace-Ressource ist nicht nötig. Nach der Installation genügt ein
+Browser-Refresh (ggf. Home Assistant neu starten), dann:
+
+1. Dashboard → **Karte hinzufügen** → **Benutzerdefiniert: KaminOfenWaechter**.
+2. Fertig. Für mehrere Öfen einfach die Card mehrfach hinzufügen – jede Instanz
    findet automatisch ihren eigenen Entitäten-Satz (oder wähle im Editor
    manuell eine Temperatur-Entität aus).
+
+Die Datei wird von der Integration unter
+`/kaminofenwaechter_card/kaminofenwaechter-card.js` bereitgestellt. Einzelne
+`entities`-Overrides in der Card-Konfiguration überschreiben nur die genannte
+Entität; alle übrigen werden weiter automatisch erkannt.
 
 ### Optionen der Card
 
@@ -1342,28 +1368,37 @@ sich nicht 1:1 auf reine Überwachung übertragen.
 
 ---
 
-## Vor dem Veröffentlichen
+## Entwicklung, Tests & Releases
 
-Wenn du das Repo auf GitHub stellst, sind nur wenige Dinge anzupassen:
-
-1. **`custom_components/flueguard/manifest.json`**
-   - `codeowners`: deinen GitHub-Namen eintragen (`@dein-name`)
-   - `documentation` und `issue_tracker`: deine Repo-URL
-2. **Repo-Themen** setzen: `home-assistant`, `hacs`, `hacs-integration`,
-   `wood-stove`, `kaminofen`, `flue-gas`.
-3. **Release anlegen** (`v0.3.0`), damit HACS Updates erkennt.
-4. Optional: In HACS als Standard-Repository vorschlagen
-   (`hacs/default` Pull Request) – dann finden es andere ohne URL.
-
-Die mitgelieferte GitHub Action prüft bei jedem Push Manifest und
-HACS-Konformität.
-
-Tests lokal:
+Das aktuelle Release ist **v0.3.1**. Die mitgelieferte GitHub Action prüft bei
+jedem Push Manifest (Hassfest), HACS-Konformität und die Python-Tests.
 
 ```bash
 pip install -r requirements_test.txt
-pytest
+pytest                         # 42 Python-Tests (Logik + Integration)
+cd frontend && npm test        # 4 Discovery-Tests
+cd frontend && npm run build   # Card nach custom_components/flueguard/www/
 ```
+
+---
+
+## Changelog
+
+### 0.3.1
+- 🐛 **Fix:** Ein langsam auskühlender Hauptabbrand endet jetzt zuverlässig, sobald die Rauchgastemperatur unter `cold_threshold` fällt (vorher blieb die Phase bei zu geringer Abkühlrate dauerhaft auf `main` hängen)
+- 🐛 **Fix Card:** Einzelne `entities`-Overrides in der Card-Konfiguration überschreiben nur noch die genannte Entität, statt die Auto-Erkennung für alle anderen Entitäten abzuschalten
+- 🐛 **Fix Card:** Live-Abbranddauer zählt nicht mehr doppelt, wenn die Rauchgastemperatur längere Zeit konstant bleibt (nutzt jetzt `last_changed` des Abbranddauer-Sensors)
+- 🐛 **Fix Card:** Verlaufs-Chart lädt die Historie nicht mehr bei jedem HA-State-Update neu (`hass`-Abhängigkeit entfernt, `no_attributes`)
+- ✨ **Card:** Wird über `add_extra_js_url` automatisch geladen – keine manuelle Lovelace-Ressource mehr nötig; doppelte Registrierung abgesichert
+- 🐛 **Fix:** Ventilator-Buttons und Editor-Zahlenfelder behandeln Service-/Event-Fehler sauber; Sekundentakt läuft nur bei aktivem Abbrand oder Override
+- 🧪 42 Python-Tests + 4 Frontend-Tests; `home-assistant-frontend` als Test-Abhängigkeit ergänzt
+
+### 0.3.0
+- React/Vite-Dashboard-Card mit Gauge, Verlaufs-Chart und Ventilator-Steuerung
+- Ventilator-Fixes und Hassfest-/HACS-Konformität
+
+### 0.2.1
+- Erste veröffentlichte HACS-Version (Branding KaminOfenWaechter)
 
 ---
 

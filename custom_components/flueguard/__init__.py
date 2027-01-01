@@ -5,15 +5,17 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 
-from .const import DOMAIN, PLATFORMS
+from .const import DOMAIN, PLATFORMS, VERSION
 from .coordinator import FlueGuardCoordinator
 
 CARD_URL_PATH = "/kaminofenwaechter_card"
+CARD_FILENAME = "kaminofenwaechter-card.js"
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
@@ -24,22 +26,33 @@ async def async_setup(hass: HomeAssistant, config: dict[str, Any]) -> bool:
 
 
 async def _async_register_card(hass: HomeAssistant) -> None:
-    """Serve custom_components/flueguard/www under /kaminofenwaechter_card."""
+    """Serve and auto-load the bundled Lovelace card."""
+    if hass.data.get(f"{DOMAIN}_card_registered"):
+        return
     if hass.http is None:  # stripped-down environments (e.g. unit tests)
         return
+
+    www_dir = Path(__file__).parent / "www"
+    if not (www_dir / CARD_FILENAME).is_file():
+        return
+
     await hass.http.async_register_static_paths(
         [
             StaticPathConfig(
                 CARD_URL_PATH,
-                str(Path(__file__).parent / "www"),
-                cache_headers=False,
+                str(www_dir),
+                cache_headers=True,
             )
         ]
     )
+    add_extra_js_url(hass, f"{CARD_URL_PATH}/{CARD_FILENAME}?v={VERSION}")
+    hass.data[f"{DOMAIN}_card_registered"] = True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up KaminOfenWaechter from a config entry."""
+    await _async_register_card(hass)
+
     coordinator = FlueGuardCoordinator(hass, entry)
     await coordinator.async_load_stored()
     await coordinator.async_config_entry_first_refresh()

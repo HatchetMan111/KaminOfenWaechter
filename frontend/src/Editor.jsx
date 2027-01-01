@@ -89,6 +89,18 @@ function Toggle({ checked, label, onChange }) {
   );
 }
 
+function NumberField({ label, value, onCommit }) {
+  const ref = useElementEvent("value-changed", (e) => {
+    const raw = e.detail?.value ?? e.target?.value;
+    const num = parseFloat(raw);
+    onCommit(Number.isFinite(num) ? num : undefined);
+  });
+  useEffect(() => {
+    if (ref.current) ref.current.value = value === undefined || value === null ? "" : String(value);
+  }, [value]);
+  return <ha-textfield ref={ref} label={label} type="number" />;
+}
+
 export default function Editor({ hass, config, onChange }) {
   const isDe = (hass?.language || "de").toLowerCase().startsWith("de");
   const L = LABELS[isDe ? "de" : "en"];
@@ -109,7 +121,7 @@ export default function Editor({ hass, config, onChange }) {
   };
 
   const setThreshold = (key, value) => {
-    const num = parseFloat(value);
+    const num = Number(value);
     if (Number.isFinite(num)) update({ thresholds: { ...thresholds, [key]: num } });
   };
 
@@ -144,34 +156,29 @@ export default function Editor({ hass, config, onChange }) {
       <h4>{L.thresholds}</h4>
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 12px" }}>
         {Object.keys(DEFAULT_THRESHOLDS).map((key) => (
-          <ha-textfield
+          <NumberField
             key={key}
             label={key}
-            type="number"
-            value={String(thresholds[key])}
-            onInput={(e) => setThreshold(key, e.target.value)}
+            value={thresholds[key]}
+            onCommit={(value) => setThreshold(key, value)}
           />
         ))}
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, margin: "12px 0" }}>
-        <ha-textfield
+        <NumberField
           label={L.gaugeMax}
-          type="number"
-          value={String(config.gauge_max ?? 600)}
-          onInput={(e) => {
-            const num = parseFloat(e.target.value);
-            update({ gauge_max: Number.isFinite(num) ? num : undefined });
-          }}
+          value={config.gauge_max ?? 600}
+          onCommit={(value) =>
+            update({ gauge_max: Number.isFinite(value) ? value : undefined })
+          }
         />
-        <ha-textfield
+        <NumberField
           label={L.hours}
-          type="number"
-          value={String(config.hours_to_show ?? 12)}
-          onInput={(e) => {
-            const num = parseFloat(e.target.value);
-            update({ hours_to_show: Number.isFinite(num) ? num : undefined });
-          }}
+          value={config.hours_to_show ?? 12}
+          onCommit={(value) =>
+            update({ hours_to_show: Number.isFinite(value) ? value : undefined })
+          }
         />
       </div>
 

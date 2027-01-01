@@ -7,24 +7,36 @@ import STYLES from "./styles.js";
 const CARD_TYPE = "kaminofenwaechter-card";
 const EDITOR_TYPE = `${CARD_TYPE}-editor`;
 
-// Lovelace-Card-Registrierung im Karten-Auswahlmenü
+// Lovelace-Card-Registrierung im Karten-Auswahlmenü (einmalig, auch wenn
+// das Modul versehentlich doppelt geladen wird).
 window.customCards = window.customCards || [];
-window.customCards.push({
-  type: CARD_TYPE,
-  name: "KaminOfenWaechter",
-  description:
-    "Kaminofen-Monitor: Rauchgastemperatur-Gauge, Abbrandphase, Empfehlung, Verlauf und Ventilator-Steuerung",
-  preview: true,
-});
+if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
+  window.customCards.push({
+    type: CARD_TYPE,
+    name: "KaminOfenWaechter",
+    description:
+      "Kaminofen-Monitor: Rauchgastemperatur-Gauge, Abbrandphase, Empfehlung, Verlauf und Ventilator-Steuerung",
+    preview: true,
+  });
+}
 
 // hass kommt bei jeder Zustandsänderung (typisch alle 30 s + Frontend-Aktionen);
 // per requestAnimationFrame entprellen, damit React nicht pro Frame rendert.
 function makeRenderer(element, renderFn) {
   let scheduled = false;
+  let frame = null;
+  element._cancelRender = () => {
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+      frame = null;
+    }
+    scheduled = false;
+  };
   return () => {
     if (scheduled || !element._reactRoot) return;
     scheduled = true;
-    requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      frame = null;
       scheduled = false;
       renderFn();
     });
@@ -70,6 +82,10 @@ class KaminOfenWaechterCard extends HTMLElement {
     // sonst jetzt mounten, damit hass sofort rendern kann.
     this._mount();
     this._renderScheduled();
+  }
+
+  disconnectedCallback() {
+    this._cancelRender?.();
   }
 
   _mount() {
@@ -159,6 +175,10 @@ class KaminOfenWaechterEditor extends HTMLElement {
     this._renderScheduled();
   }
 
+  disconnectedCallback() {
+    this._cancelRender?.();
+  }
+
   _mount() {
     if (this._reactRoot) return;
     this.attachShadow({ mode: "open" });
@@ -168,5 +188,9 @@ class KaminOfenWaechterEditor extends HTMLElement {
   }
 }
 
-customElements.define(CARD_TYPE, KaminOfenWaechterCard);
-customElements.define(EDITOR_TYPE, KaminOfenWaechterEditor);
+if (!customElements.get(CARD_TYPE)) {
+  customElements.define(CARD_TYPE, KaminOfenWaechterCard);
+}
+if (!customElements.get(EDITOR_TYPE)) {
+  customElements.define(EDITOR_TYPE, KaminOfenWaechterEditor);
+}
