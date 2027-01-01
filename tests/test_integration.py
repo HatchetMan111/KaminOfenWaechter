@@ -134,6 +134,28 @@ async def test_user_flow_rejects_unknown_entity(
     assert result["errors"] == {"base": "entity_not_found"}
 
 
+async def test_user_flow_rejects_non_temperature_sensor(
+    hass: HomeAssistant, enable_custom_integrations: None
+) -> None:
+    hass.states.async_set(
+        "sensor.humidity", "50", {"unit_of_measurement": "%"}
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_SOURCE_ENTITY: "sensor.humidity",
+            CONF_UPDATE_INTERVAL: 30,
+            CONF_NOTIFICATIONS: False,
+            CONF_NOTIFY_SERVICE: "",
+        },
+    )
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "not_temperature"}
+
+
 async def test_user_flow_requires_notify_service(
     hass: HomeAssistant, enable_custom_integrations: None
 ) -> None:

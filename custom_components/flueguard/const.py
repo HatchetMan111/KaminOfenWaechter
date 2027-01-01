@@ -10,7 +10,7 @@ from .logic import FanSettings
 
 DOMAIN = "flueguard"
 NAME = "KaminOfenWaechter"
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 PLATFORMS: list[Platform] = [Platform.SENSOR, Platform.BINARY_SENSOR, Platform.FAN]
 
 # Configuration

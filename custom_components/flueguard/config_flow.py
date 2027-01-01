@@ -14,6 +14,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import selector
 from homeassistant.util.unit_conversion import TemperatureConverter
@@ -425,7 +426,7 @@ class FlueGuardConfigFlow(ConfigFlow, domain=DOMAIN):
                         TemperatureConverter.convert(
                             value, unit, UnitOfTemperature.CELSIUS
                         )
-                    except (TypeError, ValueError, KeyError):
+                    except (TypeError, ValueError, KeyError, HomeAssistantError):
                         errors["base"] = "not_temperature"
 
             if not errors and not _notify_ok(user_input):

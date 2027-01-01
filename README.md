@@ -16,7 +16,7 @@ Rauchgas 380 °C · Hauptabbrand
 → „Luft drosseln“ · Push aufs Handy
 ```
 
-> **Status:** v0.3.1 · getestet mit Home Assistant 2025.1 und 2026.12 · 42 Python-Tests
+> **Status:** v0.3.2 · getestet mit Home Assistant 2025.1 und 2026.12 · 43 Python-Tests
 > + 4 Frontend-Tests · eigene React/Vite-Dashboard-Card · MIT-Lizenz
 
 ![KaminOfenWaechter Dashboard-Card](docs/preview.png)
@@ -945,7 +945,7 @@ Weitere Punkte:
 6. **Einstellungen → Geräte & Dienste → Integration hinzufügen → KaminOfenWaechter**
 
 > **Hinweis:** HACS installiert immer das neueste GitHub-**Release** (nicht den `main`-Branch).
-> Das aktuelle Release ist **v0.3.1**. Falls HACS noch eine alte Version anzeigt: Repository in HACS aktualisieren/refreshen und erneut herunterladen.
+> Das aktuelle Release ist **v0.3.2**. Falls HACS noch eine alte Version anzeigt: Repository in HACS aktualisieren/refreshen und erneut herunterladen.
 
 ### Variante C: manuell
 
@@ -1372,12 +1372,12 @@ sich nicht 1:1 auf reine Überwachung übertragen.
 
 ## Entwicklung, Tests & Releases
 
-Das aktuelle Release ist **v0.3.1**. Die mitgelieferte GitHub Action prüft bei
+Das aktuelle Release ist **v0.3.2**. Die mitgelieferte GitHub Action prüft bei
 jedem Push Manifest (Hassfest), HACS-Konformität und die Python-Tests.
 
 ```bash
 pip install -r requirements_test.txt
-pytest                         # 42 Python-Tests (Logik + Integration)
+pytest                         # 43 Python-Tests (Logik + Integration)
 cd frontend && npm test        # 4 Discovery-Tests
 cd frontend && npm run build   # Card nach custom_components/flueguard/www/
 ```
@@ -1391,11 +1391,14 @@ Getestet auf einem Proxmox-VE-Host in einem Debian-13-LXC (`ha-test`, `10.120.1.
 - **Marketplace:** Repository per GitHub-Link hinzugefügt (Kategorie `integration` automatisch erkannt), **v0.3.1** installiert, HA neu gestartet, Integration per Config-Flow mit `sensor.ofenrohr_test` eingerichtet → 8 Entitäten (6 Sensoren + 2 Binärsensoren, ohne Ventilatorsteuerung).
 - **Kompletter Abbrandzyklus live:** 40 °C → `idle`/`wait`; 120 °C → `ignition`/`air_open`; 300 °C → `main`/`hold` (Peak 300 °C, Abbranddauer und Änderungsrate laufen); 140 °C → `burnout`/`add_fuel`; 90 °C → `idle`/`let_burn_out`. Anschließend erneuter Hauptabbrand über mehrere Minuten mit korrekt mitlaufender Abbranddauer.
 - **Card:** Wird automatisch über `add_extra_js_url` geladen (ohne manuelle Lovelace-Ressource), `customElements` registriert, Verlaufs-Chart lädt die Historie genau einmal, keine Konsolenfehler.
-- **Tests:** `pytest` 42/42 grün, Frontend `npm test` 4/4 grün, `ruff` und `py_compile` ohne Befund.
+- **Tests:** `pytest` 43/43 grün, Frontend `npm test` 4/4 grün, `ruff` und `py_compile` ohne Befund.
 
 ---
 
 ## Changelog
+
+### 0.3.2
+- 🐛 **Fix:** Config-Flow und Coordinator fangen ungültige Temperatur-Einheiten (z. B. `%`-Feuchtesensor) sauber ab – Fehlermeldung `not_temperature` statt 500er/Absturz (HA wirft dafür `HomeAssistantError`)
 
 ### 0.3.1
 - 🐛 **Fix:** Ein langsam auskühlender Hauptabbrand endet jetzt zuverlässig, sobald die Rauchgastemperatur unter `cold_threshold` fällt (vorher blieb die Phase bei zu geringer Abkühlrate dauerhaft auf `main` hängen)

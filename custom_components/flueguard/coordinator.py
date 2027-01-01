@@ -15,6 +15,7 @@ from homeassistant.const import (
     UnitOfTemperature,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
@@ -256,7 +257,7 @@ class FlueGuardCoordinator(DataUpdateCoordinator[FlueGuardData]):
             return float(
                 TemperatureConverter.convert(value, unit, UnitOfTemperature.CELSIUS)
             )
-        except (TypeError, ValueError, KeyError):
+        except (TypeError, ValueError, KeyError, HomeAssistantError):
             return None
 
     # ------------------------------------------------------------------
@@ -327,7 +328,7 @@ class FlueGuardCoordinator(DataUpdateCoordinator[FlueGuardData]):
             temperature = TemperatureConverter.convert(
                 raw_value, unit, UnitOfTemperature.CELSIUS
             )
-        except (TypeError, ValueError, KeyError) as err:
+        except (TypeError, ValueError, KeyError, HomeAssistantError) as err:
             raise UpdateFailed(
                 f"Einheit {unit!r} von {self.source_entity} kann nicht gelesen werden"
             ) from err
